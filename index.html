@@ -63,6 +63,9 @@ dialog input{width:100%;min-height:48px;background:var(--bg);border:1px solid va
 .li small{color:var(--mut);font-weight:400}
 .li button:not(.lo){width:46px;padding:0}
 .li.on .lo{outline:2px solid var(--ok)}
+[hidden]{display:none!important}
+nav{grid-template-columns:repeat(4,1fr)}
+nav button{min-height:44px}
 </style>
 </head>
 <body>
@@ -85,7 +88,7 @@ dialog input{width:100%;min-height:48px;background:var(--bg);border:1px solid va
 <div id="list"></div>
 
 <nav>
-  <button id="xc">CSV</button><button id="xj">JSON</button><button id="cp">Kopiraj</button><button id="im">Uvoz</button><button id="nw">Popisi</button>
+  <button id="sh" class="pri">Pošalji</button><button id="np">+ Popis</button><button id="xc">CSV</button><button id="xj">JSON</button><button id="cp">Kopiraj</button><button id="im">Uvoz</button><button id="nw">Popisi</button>
 </nav>
 <input id="file" type="file" accept=".json,.csv,text/csv,application/json" hidden>
 
@@ -281,6 +284,14 @@ $('#mn').onclick=async()=>{
 $('#ma').onclick=()=>{save();dl('svi_popisi_'+stamp()+'.csv','text/csv',csvOf(DB.lists),true)};
 $('#mj').onclick=()=>{save();dl('svi_popisi_'+stamp()+'.json','application/json',JSON.stringify({lists:DB.lists},null,2))};
 $('#mx').onclick=()=>$('#dm').close();
+$('#np').onclick=()=>$('#mn').onclick();
+$('#sh').onclick=async()=>{
+  const L=cur();save();if(!L.items.length)return toast('Lista je prazna');
+  const f=new File(['\uFEFF'+csvOf([L])],slug(L.name)+'_'+stamp()+'.csv',{type:'text/csv'}),
+    t='Inventura: '+L.name+' ('+new Date().toLocaleString('hr-HR')+')\n'+L.items.map(i=>(i.name||i.code)+(i.name?' ('+i.code+')':'')+': '+i.qty).join('\n')+'\nUkupno: '+L.items.length+' artikala, '+L.items.reduce((s,i)=>s+i.qty,0)+' kom';
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Inventura: '+L.name,text:'Inventura: '+L.name});return}}
+  catch(e){if(e.name==='AbortError')return}
+  location.href='mailto:?subject='+encodeURIComponent('Inventura: '+L.name)+'&body='+encodeURIComponent(t)};
 const snLbl=()=>$('#sn').textContent='Zvuk: '+(snd?'da':'ne');snLbl();
 $('#sn').onclick=()=>{snd=!snd;try{localStorage.setItem('inv.snd',snd?'1':'0')}catch(e){}snLbl();if(snd){sounds();play(A_NEW,1320)}};
 
