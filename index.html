@@ -88,14 +88,15 @@ nav button{min-height:44px}
 <div id="list"></div>
 
 <nav>
-  <button id="sh" class="pri">Pošalji</button><button id="np">+ Popis</button><button id="xc">CSV</button><button id="xj">JSON</button><button id="cp">Kopiraj</button><button id="im">Uvoz</button><button id="nw">Popisi</button>
+  <button id="sh" class="pri">Pošalji</button><button id="np">+ Popis</button><button id="xc">CSV</button><button id="xj">JSON</button><button id="cp">Kopiraj</button><button id="im">Uvoz</button><button id="em">Isprazni</button><button id="nw">Popisi</button>
 </nav>
+<input id="fc" type="file" accept=".csv,.json,.txt,text/csv,application/json,text/plain" hidden>
 <input id="file" type="file" accept=".json,.csv,text/csv,application/json" hidden>
 
 <dialog id="dc"><p id="dct"></p><div class="row"><button id="dcn">Odustani</button><button id="dcy" class="pri">U redu</button></div></dialog>
 <dialog id="de"><p><b id="dek"></b></p><input id="den" placeholder="Naziv proizvoda" maxlength="120"><div class="row"><button id="ded">Obriši</button><button id="dex">Zatvori</button><button id="des" class="pri">Spremi</button></div></dialog>
 
-<dialog id="dm"><p><b>Popisi (dokumenti)</b></p><div id="ml"></div><div class="row"><button id="mn" class="pri">+ Novi popis</button></div><div class="row" style="margin-top:8px"><button id="ma">Sve CSV</button><button id="mj">Sve JSON</button><button id="mx">Zatvori</button></div></dialog>
+<dialog id="dm"><p><b>Popisi (dokumenti)</b></p><div id="ml"></div><div class="row"><button id="mn" class="pri">+ Novi popis</button></div><div class="row" style="margin-top:8px"><button id="mc">Uvezi katalog (<span id="mcn">0</span>)</button><button id="mcx">Obriši katalog</button></div><div class="row" style="margin-top:8px"><button id="ma">Sve CSV</button><button id="mj">Sve JSON</button><button id="mx">Zatvori</button></div></dialog>
 <dialog id="dr"><p id="drt"></p><input id="dri" maxlength="60"><div class="row"><button id="drc">Odustani</button><button id="dro" class="pri">Spremi</button></div></dialog>
 
 <script>
@@ -106,6 +107,10 @@ function mk(name,it){return{id:Date.now().toString(36)+Math.random().toString(36
 if(!DB.lists.length){let old=[];try{old=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}DB.lists=[mk('Popis 1',old)];DB.active=DB.lists[0].id}
 const cur=()=>DB.lists.find(l=>l.id===DB.active)||DB.lists[0];
 let items=cur().items;
+let CAT={};try{CAT=JSON.parse(localStorage.getItem('inv.cat'))||{}}catch(e){}
+const ck=c=>String(c).trim().replace(/^0+(?=.)/,'');
+const saveCat=()=>{try{localStorage.setItem('inv.cat',JSON.stringify(CAT))}catch(e){toast('Katalog je prevelik za spremanje')}};
+const catName=c=>CAT[ck(c)]||'';
 const save=()=>{try{cur().items=items;localStorage.setItem('inv.v2',JSON.stringify(DB))}catch(e){toast('Spremanje nije uspjelo')}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=t=>new Date(t).toLocaleString('hr-HR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
@@ -145,8 +150,8 @@ function render(){
 const find=c=>items.find(i=>i.code===c);
 function addCode(c,fromScan){
   let i=find(c);
-  if(i){i.qty++;i.ts=Date.now();toast('Količina: '+i.qty)}
-  else{i={code:c,name:'',qty:1,ts:Date.now()};items.push(i);toast('Novi: '+c+' · Količina: 1')}
+  if(i){i.qty++;i.ts=Date.now();if(!i.name)i.name=catName(c);toast((i.name?i.name+' · ':'')+'Količina: '+i.qty)}
+  else{i={code:c,name:catName(c),qty:1,ts:Date.now()};items.push(i);toast('Novi: '+(i.name||c)+' · Količina: 1')}
   hitCode=c;save();render();if(fromScan){feedback(i.qty>1)}}
 $('#list').addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
@@ -167,7 +172,7 @@ function ask(t,ok='U redu'){return new Promise(r=>{$('#dct').textContent=t;$('#d
   const done=v=>{d.close();$('#dcy').onclick=$('#dcn').onclick=null;r(v)};$('#dcy').onclick=()=>done(true);$('#dcn').onclick=()=>done(false);d.showModal()})}
 let editing=null;
 function openEdit(i){editing=i;$('#dek').textContent=i.code;$('#den').value=i.name;$('#de').showModal();setTimeout(()=>$('#den').focus(),50)}
-$('#des').onclick=()=>{editing.name=$('#den').value.trim();save();render();$('#de').close()};
+$('#des').onclick=()=>{editing.name=$('#den').value.trim();if(editing.name){CAT[ck(editing.code)]=editing.name;saveCat()}save();render();$('#de').close()};
 $('#dex').onclick=()=>$('#de').close();
 $('#ded').onclick=async()=>{const i=editing;$('#de').close();if(await ask('Obrisati artikl '+(i.name||i.code)+'?','Obriši')){items=items.filter(x=>x!==i);save();render()}};
 $('#den').addEventListener('keydown',e=>{if(e.key==='Enter')$('#des').click()});
@@ -267,7 +272,7 @@ const askName=(t,d)=>new Promise(r=>{const D=$('#dr');$('#drt').textContent=t;$(
   $('#dro').onclick=()=>done($('#dri').value.trim());$('#drc').onclick=()=>done(null);D.showModal();setTimeout(()=>$('#dri').focus(),50)});
 $('#dri').addEventListener('keydown',e=>{if(e.key==='Enter')$('#dro').click()});
 function openList(id){save();DB.active=id;items=cur().items;hitCode=null;$('#q').value='';save();render()}
-function mgr(){$('#ml').innerHTML=DB.lists.map(L=>'<div class="li'+(L.id===DB.active?' on':'')+'" data-id="'+L.id+'"><button class="lo" data-a="o"><b>'+esc(L.name)+'</b><small>'+L.items.length+' artikala · '+L.items.reduce((s,i)=>s+i.qty,0)+' kom</small></button><button data-a="r" aria-label="Preimenuj">✎</button><button data-a="d" aria-label="Obriši">✕</button></div>').join('')}
+function mgr(){$('#mcn').textContent=Object.keys(CAT).length;$('#ml').innerHTML=DB.lists.map(L=>'<div class="li'+(L.id===DB.active?' on':'')+'" data-id="'+L.id+'"><button class="lo" data-a="o"><b>'+esc(L.name)+'</b><small>'+L.items.length+' artikala · '+L.items.reduce((s,i)=>s+i.qty,0)+' kom</small></button><button data-a="r" aria-label="Preimenuj">✎</button><button data-a="d" aria-label="Obriši">✕</button></div>').join('')}
 $('#ln').onclick=()=>{save();mgr();$('#dm').showModal()};
 $('#nw').onclick=$('#ln').onclick;
 $('#ml').onclick=async e=>{
@@ -294,6 +299,23 @@ $('#sh').onclick=async()=>{
   location.href='mailto:?subject='+encodeURIComponent('Inventura: '+L.name)+'&body='+encodeURIComponent(t)};
 const snLbl=()=>$('#sn').textContent='Zvuk: '+(snd?'da':'ne');snLbl();
 $('#sn').onclick=()=>{snd=!snd;try{localStorage.setItem('inv.snd',snd?'1':'0')}catch(e){}snLbl();if(snd){sounds();play(A_NEW,1320)}};
+
+$('#em').onclick=async()=>{
+  const L=cur();if(!L.items.length)return toast('Popis je već prazan');
+  if(await ask('Isprazniti popis „'+L.name+'“ ('+L.items.length+' artikala)? Prvo ga pošalji ili izvezi.','Isprazni')){items=[];hitCode=null;save();render();toast('Popis ispražnjen')}};
+$('#mc').onclick=()=>$('#fc').click();
+$('#fc').onchange=async e=>{
+  const fl=e.target.files[0];e.target.value='';if(!fl)return;
+  try{
+    const t=(await fl.text()).replace(/^\uFEFF/,''),c=t.trim()[0];let n=0;
+    const put=(k,v)=>{k=String(k||'').trim();v=String(v||'').trim();if(k&&v){CAT[ck(k)]=v;n++}};
+    if(/\.json$/i.test(fl.name)||c=='['||c=='{'){const j=JSON.parse(t);
+      if(Array.isArray(j))j.forEach(x=>put(x.code||x.kod||x.barcode,x.name||x.naziv));else Object.entries(j).forEach(([k,v])=>put(k,v))}
+    else parseCSV(t).forEach((r,ix)=>{if(ix===0&&/^(kod|code|barcode|barkod|sifra|šifra|ean)$/i.test((r[0]||'').trim()))return;put(r[0],r[1])});
+    if(!n)return toast('Nema podataka u katalogu');
+    saveCat();DB.lists.forEach(L=>L.items.forEach(i=>{if(!i.name)i.name=catName(i.code)}));items=cur().items;save();render();mgr();toast('Katalog: '+n+' proizvoda')
+  }catch(err){toast('Neispravna datoteka')}};
+$('#mcx').onclick=async()=>{if(await ask('Obrisati cijeli katalog ('+Object.keys(CAT).length+' proizvoda)? Nazivi u popisima ostaju.','Obriši')){CAT={};saveCat();mgr()}};
 
 render();
 </script>
